@@ -1,0 +1,1335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Phototaxis Room — 005 | Alive &amp; Weird Art</title>
+  <meta name="description" content="A dark attic inhabited by 40 procedural moths with Verlet wing physics that orbit, bump, scatter, and tire around your pointer lantern." />
+  <meta name="theme-color" content="#080604" />
+
+  <!-- OpenGraph / Social Meta -->
+  <meta property="og:title" content="Phototaxis Room — 005" />
+  <meta property="og:description" content="No buttons, no instructions. Shake your cursor to scatter 40 Verlet-winged moths, hold still and they land on the lantern beam." />
+  <meta property="og:url" content="https://phototaxis-room.surge.sh" />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="https://phototaxis-room.surge.sh/og-preview.png" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:site" content="@nealfraziertech" />
+  <meta name="twitter:creator" content="@1nc0gn30" />
+  <meta name="twitter:title" content="Phototaxis Room — 005" />
+  <meta name="twitter:description" content="Dark attic inhabited by 40 procedural moths that orbit, bump, and tire around your pointer lantern." />
+  <meta name="twitter:image" content="https://phototaxis-room.surge.sh/og-preview.png" />
+
+  <!-- Distinctive Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500&family=Syne:wght@600;700&display=swap" rel="stylesheet" />
+
+  <!-- Schema.org JSON-LD @graph -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebApplication",
+        "name": "Phototaxis Room",
+        "url": "https://phototaxis-room.surge.sh",
+        "description": "An interactive Canvas 2D and Verlet wing-solver artwork featuring 40 procedural moths orbiting, bumping, scattering, and tiring around a pointer-driven attic lantern.",
+        "applicationCategory": "MultimediaApplication",
+        "operatingSystem": "Any (Web Browser)",
+        "browserRequirements": "Requires HTML5 Canvas and JavaScript",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "creator": {
+          "@type": "Person",
+          "name": "Neal Frazier",
+          "alternateName": "Neal Frazier Tech",
+          "url": "https://www.nealfrazier.tech/autopilot-100",
+          "sameAs": [
+            "https://x.com/nealfraziertech",
+            "https://github.com/1nc0gn30"
+          ]
+        }
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "How do you interact with Phototaxis Room?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Move your pointer or finger to carry the lantern through the dark attic. Shake rapidly to scatter the moths into the rafters, or hold still and tired moths will spiral inward and land on the light beam."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How are the moths animated?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "All 40 moths are procedurally generated with unique species-inspired palettes, eyespots, and antennae. Each pair of wings is driven by a real-time client-side Verlet particle solver with distance constraints, harmonic wingbeat impulses, collision bumps, and stamina-based fatigue."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Is Phototaxis Room free and private?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Everything runs 100% locally in your browser with no paywalls, no tracking cookies, and no external data sent. You can optionally support the project via the Buy Us a Coffee link in the footer."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+
+  <style>
+    :root {
+      --bg-void: #050403;
+      --bg-attic: #0d0a07;
+      --ink-warm: rgba(242, 224, 189, 0.78);
+      --ink-dim: rgba(214, 190, 148, 0.42);
+      --amber: #f3b55a;
+      --amber-soft: rgba(243, 181, 90, 0.22);
+      --line: rgba(243, 181, 90, 0.14);
+      --font-display: 'Syne', sans-serif;
+      --font-body: 'Space Grotesk', system-ui, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-void);
+      color: var(--ink-warm);
+      font-family: var(--font-body);
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .stage {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 48%, #15100b 0%, #090705 55%, #030202 100%);
+    }
+
+    canvas#attic {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      canvas#attic {
+        cursor: none;
+      }
+    }
+
+    /* Whisper-quiet museum placard */
+    .placard {
+      position: fixed;
+      top: clamp(16px, 3vw, 28px);
+      left: clamp(16px, 3vw, 30px);
+      pointer-events: none;
+      z-index: 4;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-width: min(320px, 78vw);
+    }
+
+    .placard-index {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: rgba(243, 181, 90, 0.56);
+    }
+
+    .placard-title {
+      font-family: var(--font-display);
+      font-size: clamp(18px, 2.4vw, 26px);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.05;
+      color: rgba(248, 234, 204, 0.72);
+      text-shadow: 0 2px 18px rgba(0, 0, 0, 0.8);
+    }
+
+    /* Minimal atmospheric vignette & film grain */
+    .vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+      background: radial-gradient(ellipse at center, transparent 42%, rgba(2, 1, 1, 0.62) 100%);
+    }
+
+    /* Ultra-subtle live telemetry whisper (no buttons, no controls) */
+    .specimen-whisper {
+      position: fixed;
+      top: clamp(18px, 3vw, 30px);
+      right: clamp(16px, 3vw, 30px);
+      pointer-events: none;
+      z-index: 4;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(214, 190, 148, 0.34);
+      text-align: right;
+      line-height: 1.5;
+    }
+
+    /* Single-line non-intrusive attribution footer */
+    .site-footer {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 6;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px 16px;
+      padding: 6px clamp(12px, 3vw, 26px) max(8px, env(safe-area-inset-bottom));
+      background: linear-gradient(to top, rgba(4, 3, 2, 0.84) 0%, rgba(4, 3, 2, 0.42) 65%, transparent 100%);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.3;
+      color: var(--ink-dim);
+      pointer-events: auto;
+    }
+
+    .footer-brand {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      color: rgba(232, 210, 170, 0.56);
+      letter-spacing: 0.02em;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 2px 14px;
+    }
+
+    .footer-links a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 0 4px;
+      color: rgba(232, 210, 170, 0.52);
+      text-decoration: none;
+      letter-spacing: 0.03em;
+      border-bottom: 1px solid transparent;
+      transition: color 180ms ease, border-color 180ms ease;
+    }
+
+    .footer-links a:hover,
+    .footer-links a:focus-visible {
+      color: var(--amber);
+      border-bottom-color: rgba(243, 181, 90, 0.48);
+      outline: none;
+    }
+
+    .footer-links a.coffee-link {
+      color: rgba(243, 181, 90, 0.78);
+    }
+
+    .footer-links a.coffee-link:hover,
+    .footer-links a.coffee-link:focus-visible {
+      color: #ffd588;
+    }
+
+    @media (max-width: 720px) {
+      .specimen-whisper {
+        display: none;
+      }
+
+      .site-footer {
+        justify-content: center;
+        text-align: center;
+        gap: 0 12px;
+        font-size: 10px;
+      }
+
+      .footer-brand {
+        min-height: 36px;
+        width: 100%;
+        justify-content: center;
+      }
+
+      .footer-links {
+        justify-content: center;
+        gap: 0 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="stage">
+    <canvas
+      id="attic"
+      role="img"
+      aria-label="Dark attic inhabited by 40 procedural moths with Verlet wing physics that orbit, bump, scatter, and tire around your pointer lantern."
+    ></canvas>
+
+    <div class="vignette" aria-hidden="true"></div>
+
+    <header class="placard" aria-label="Artwork title">
+      <span class="placard-index">005 · Alive &amp; Weird Art</span>
+      <h1 class="placard-title">Phototaxis Room</h1>
+    </header>
+
+    <div class="specimen-whisper" id="whisper" aria-hidden="true">
+      40 specimens · verlet wings
+    </div>
+
+    <footer class="site-footer" aria-label="Attribution and links">
+      <span class="footer-brand">Engineered by Neal Frazier Tech (@1nc0gn30) • NullAI Platform</span>
+      <nav class="footer-links" aria-label="External links">
+        <a href="https://www.nealfrazier.tech/autopilot-100" target="_blank" rel="noopener noreferrer">Autopilot 100</a>
+        <a href="https://x.com/nealfraziertech" target="_blank" rel="noopener noreferrer">@nealfraziertech</a>
+        <a class="coffee-link" href="https://buy.stripe.com/3cIfZg27PdKo2D64Ocfw40X" target="_blank" rel="noopener noreferrer">&#9749; Buy Us a Coffee</a>
+      </nav>
+    </footer>
+  </main>
+
+  <noscript>
+    <p style="color:#f3b55a;font-family:monospace;padding:24px;background:#080604;">
+      Phototaxis Room requires JavaScript and HTML5 Canvas to simulate the 40 Verlet-winged moths.
+    </p>
+  </noscript>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // Phototaxis Room (#005) — Canvas 2D + Verlet Wing Solver
+      // 40 procedural moths orbiting, bumping, scattering & tiring
+      // around a warm attic pointer lantern.
+      // ============================================================
+
+      const canvas = document.getElementById('attic');
+      const ctx = canvas.getContext('2d', { alpha: false });
+      const whisperEl = document.getElementById('whisper');
+
+      let W = 1;
+      let H = 1;
+      let DPR = 1;
+
+      // Offscreen cached attic rafters + subtle grain
+      const bgCanvas = document.createElement('canvas');
+      const bgCtx = bgCanvas.getContext('2d');
+      let grainPattern = null;
+
+      // Pointer / Lantern state
+      const lantern = {
+        x: 0,
+        y: 0,
+        tx: 0,
+        ty: 0,
+        vx: 0,
+        vy: 0,
+        speed: 0,
+        stillTime: 0,
+        scatterCooldown: 0,
+        activePointer: false,
+        flickerPhase: 0,
+        radius: 132,
+        beamRadius: 270,
+        coreR: 6.5
+      };
+
+      const MOTH_COUNT = 40;
+      const DUST_COUNT = 120;
+      const moths = [];
+      const dustMotes = [];
+      const scalePuffs = [];
+
+      // Species-inspired nocturnal palettes
+      const SPECIES = [
+        {
+          name: 'Death-head Umber',
+          wingA: '#5f4631', wingB: '#322217', vein: 'rgba(22, 14, 9, 0.55)',
+          edge: '#d7b882', eyeOuter: '#1c120b', eyeInner: '#e7a948',
+          body: '#2a1d13', fuzz: '#8f6b47', glow: 'rgba(243, 181, 90, 0.14)'
+        },
+        {
+          name: 'Luna Sage',
+          wingA: '#8ea184', wingB: '#53624d', vein: 'rgba(42, 54, 38, 0.45)',
+          edge: '#e3dcb8', eyeOuter: '#352617', eyeInner: '#d9c56f',
+          body: '#d8d4be', fuzz: '#f0ecd8', glow: 'rgba(182, 206, 152, 0.14)'
+        },
+        {
+          name: 'Atlas Ochre',
+          wingA: '#8f4f2f', wingB: '#4f2616', vein: 'rgba(34, 15, 8, 0.52)',
+          edge: '#e6c18a', eyeOuter: '#22100a', eyeInner: '#f0c67c',
+          body: '#3e1e12', fuzz: '#b8764c', glow: 'rgba(228, 134, 72, 0.16)'
+        },
+        {
+          name: 'Ghost Chalk',
+          wingA: '#b5aa95', wingB: '#746a5a', vein: 'rgba(64, 56, 46, 0.42)',
+          edge: '#eee6d4', eyeOuter: '#30281f', eyeInner: '#c8b698',
+          body: '#a89d88', fuzz: '#ded6c4', glow: 'rgba(232, 222, 198, 0.15)'
+        },
+        {
+          name: 'Emperor Slate',
+          wingA: '#5f616a', wingB: '#2d2f36', vein: 'rgba(20, 20, 24, 0.5)',
+          edge: '#d4b37b', eyeOuter: '#1a1816', eyeInner: '#e0a94c',
+          body: '#2a2826', fuzz: '#7c766e', glow: 'rgba(202, 186, 154, 0.12)'
+        },
+        {
+          name: 'Polyphemus Fawn',
+          wingA: '#8f7250', wingB: '#523e2a', vein: 'rgba(38, 28, 18, 0.46)',
+          edge: '#e8d0a4', eyeOuter: '#1f1916', eyeInner: '#9eb6c7',
+          body: '#4a3726', fuzz: '#b5936a', glow: 'rgba(224, 188, 128, 0.14)'
+        },
+        {
+          name: 'Cecropia Russet',
+          wingA: '#7a4437', wingB: '#3c211d', vein: 'rgba(28, 14, 12, 0.5)',
+          edge: '#e6c6a8', eyeOuter: '#21110f', eyeInner: '#f1d4b0',
+          body: '#4e2720', fuzz: '#d2b29b', glow: 'rgba(226, 148, 118, 0.15)'
+        }
+      ];
+
+      function rand(min, max) {
+        return min + Math.random() * (max - min);
+      }
+
+      function clamp(v, min, max) {
+        return v < min ? min : v > max ? max : v;
+      }
+
+      function lerp(a, b, t) {
+        return a + (b - a) * t;
+      }
+
+      // Build subtle attic rafter & grain background once per resize
+      function buildAtticBackground() {
+        bgCanvas.width = W;
+        bgCanvas.height = H;
+        const g = bgCtx;
+
+        // Deep soot base
+        const base = g.createRadialGradient(W * 0.5, H * 0.46, Math.min(W, H) * 0.05, W * 0.5, H * 0.5, Math.max(W, H) * 0.78);
+        base.addColorStop(0, '#16110c');
+        base.addColorStop(0.55, '#0b0806');
+        base.addColorStop(1, '#030201');
+        g.fillStyle = base;
+        g.fillRect(0, 0, W, H);
+
+        // Subtle plank lines horizontally across back attic wall
+        g.strokeStyle = 'rgba(0, 0, 0, 0.36)';
+        g.lineWidth = 1;
+        const plankH = Math.max(28, Math.floor(H / 18));
+        for (let y = plankH; y < H; y += plankH) {
+          g.beginPath();
+          g.moveTo(0, y + 0.5);
+          g.lineTo(W, y + 0.5);
+          g.stroke();
+          g.strokeStyle = 'rgba(130, 96, 58, 0.032)';
+          g.beginPath();
+          g.moveTo(0, y + 1.5);
+          g.lineTo(W, y + 1.5);
+          g.stroke();
+          g.strokeStyle = 'rgba(0, 0, 0, 0.36)';
+        }
+
+        // Faint angled attic rafters framing upper corners
+        g.save();
+        g.fillStyle = 'rgba(6, 4, 3, 0.78)';
+        g.strokeStyle = 'rgba(136, 98, 54, 0.06)';
+        g.lineWidth = 2;
+
+        // Left rafter
+        g.beginPath();
+        g.moveTo(-20, -20);
+        g.lineTo(W * 0.34, -20);
+        g.lineTo(-20, H * 0.48);
+        g.closePath();
+        g.fill();
+        g.stroke();
+
+        // Right rafter
+        g.beginPath();
+        g.moveTo(W + 20, -20);
+        g.lineTo(W * 0.66, -20);
+        g.lineTo(W + 20, H * 0.48);
+        g.closePath();
+        g.fill();
+        g.stroke();
+
+        // Cross beam near ceiling
+        const beamH = Math.max(16, H * 0.035);
+        g.fillStyle = 'rgba(7, 5, 3, 0.85)';
+        g.fillRect(0, H * 0.09, W, beamH);
+        g.fillStyle = 'rgba(160, 114, 62, 0.045)';
+        g.fillRect(0, H * 0.09 + beamH - 2, W, 2);
+
+        // Faint vertical posts
+        g.fillStyle = 'rgba(5, 4, 2, 0.6)';
+        const postW = Math.max(12, W * 0.022);
+        g.fillRect(W * 0.14, 0, postW, H);
+        g.fillRect(W * 0.86 - postW, 0, postW, H);
+        g.restore();
+
+        // Distant moonlit dust-coated dormer window silhouette (subtle depth anchor)
+        const dw = Math.min(120, W * 0.14);
+        const dh = dw * 1.28;
+        const dx = W * 0.5 - dw * 0.5;
+        const dy = H * 0.14;
+        const wg = g.createLinearGradient(dx, dy, dx, dy + dh);
+        wg.addColorStop(0, 'rgba(92, 108, 128, 0.065)');
+        wg.addColorStop(1, 'rgba(32, 38, 48, 0.015)');
+        g.fillStyle = wg;
+        g.fillRect(dx, dy, dw, dh);
+        g.strokeStyle = 'rgba(12, 9, 6, 0.9)';
+        g.lineWidth = 4;
+        g.strokeRect(dx, dy, dw, dh);
+        g.beginPath();
+        g.moveTo(dx + dw * 0.5, dy);
+        g.lineTo(dx + dw * 0.5, dy + dh);
+        g.moveTo(dx, dy + dh * 0.52);
+        g.lineTo(dx + dw, dy + dh * 0.52);
+        g.stroke();
+
+        // Procedural film grain tile
+        const tile = document.createElement('canvas');
+        tile.width = 96;
+        tile.height = 96;
+        const tc = tile.getContext('2d');
+        const img = tc.createImageData(96, 96);
+        const d = img.data;
+        for (let i = 0; i < d.length; i += 4) {
+          const n = (Math.random() * 255) | 0;
+          d[i] = n;
+          d[i + 1] = n;
+          d[i + 2] = n;
+          d[i + 3] = 11;
+        }
+        tc.putImageData(img, 0, 0);
+        grainPattern = ctx.createPattern(tile, 'repeat');
+      }
+
+      // Verlet Particle for articulated wing membranes
+      function makeNode(x, y) {
+        return { x, y, ox: x, oy: y };
+      }
+
+      function constrainDist(a, b, target, stiffness = 0.85, aPinned = false) {
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const dist = Math.hypot(dx, dy) || 0.0001;
+        const diff = (dist - target) / dist;
+        if (aPinned) {
+          b.x -= dx * diff * stiffness;
+          b.y -= dy * diff * stiffness;
+        } else {
+          const half = diff * 0.5 * stiffness;
+          a.x += dx * half;
+          a.y += dy * half;
+          b.x -= dx * half;
+          b.y -= dy * half;
+        }
+      }
+
+      function createMoth(index) {
+        const species = SPECIES[index % SPECIES.length];
+        const size = rand(0.72, 1.38);
+        const angle = (index / MOTH_COUNT) * Math.PI * 2 + rand(-0.25, 0.25);
+        const dist = rand(90, Math.min(W, H) * 0.48);
+        const x = lantern.x + Math.cos(angle) * dist;
+        const y = lantern.y + Math.sin(angle) * dist;
+
+        const wingSpan = 20 * size;
+        const foreLen = wingSpan * 1.02;
+        const hindLen = wingSpan * 0.68;
+
+        // Each wing has 4 Verlet nodes:
+        // 0 = shoulder (pinned to thorax)
+        // 1 = leading spar mid
+        // 2 = forewing tip
+        // 3 = hindwing trailing edge
+        const makeWing = (side) => ({
+          side,
+          nodes: [
+            makeNode(x, y),
+            makeNode(x + side * foreLen * 0.48, y - 4 * size),
+            makeNode(x + side * foreLen, y + 2 * size),
+            makeNode(x + side * hindLen * 0.62, y + 11 * size)
+          ],
+          l01: foreLen * 0.52,
+          l12: foreLen * 0.54,
+          l03: hindLen * 0.78,
+          l23: foreLen * 0.62,
+          l13: foreLen * 0.58
+        });
+
+        return {
+          id: index,
+          species,
+          size,
+          x,
+          y,
+          vx: rand(-1.2, 1.2),
+          vy: rand(-1.2, 1.2),
+          heading: rand(0, Math.PI * 2),
+          state: 'ORBIT', // ORBIT | SCATTER | LAND | REST
+          stamina: rand(0.55, 1.0),
+          flapPhase: rand(0, Math.PI * 2),
+          flapSpeed: rand(0.32, 0.48),
+          orbitDir: Math.random() < 0.5 ? -1 : 1,
+          preferredOrbit: rand(42, 155),
+          restAngle: rand(0, Math.PI * 2),
+          restRadius: rand(12, 74),
+          scatterTimer: 0,
+          bumpTimer: 0,
+          wingTension: 1,
+          wingL: makeWing(-1),
+          wingR: makeWing(1),
+          wingFold: 0 // 0 open, 1 softly folded/breathing
+        };
+      }
+
+      function createDust() {
+        return {
+          x: rand(0, W),
+          y: rand(0, H),
+          vx: rand(-0.18, 0.18),
+          vy: rand(-0.12, 0.22),
+          r: rand(0.6, 2.1),
+          phase: rand(0, Math.PI * 2),
+          alpha: rand(0.25, 0.75)
+        };
+      }
+
+      function emitScalePuff(x, y, color, count = 4) {
+        if (scalePuffs.length > 140) return;
+        for (let i = 0; i < count; i++) {
+          const a = rand(0, Math.PI * 2);
+          const s = rand(0.4, 1.8);
+          scalePuffs.push({
+            x,
+            y,
+            vx: Math.cos(a) * s,
+            vy: Math.sin(a) * s,
+            life: 1,
+            decay: rand(0.02, 0.045),
+            r: rand(0.9, 2.2),
+            color
+          });
+        }
+      }
+
+      function initWorld() {
+        lantern.x = lantern.tx = W * 0.5;
+        lantern.y = lantern.ty = H * 0.5;
+        moths.length = 0;
+        dustMotes.length = 0;
+        scalePuffs.length = 0;
+        for (let i = 0; i < MOTH_COUNT; i++) moths.push(createMoth(i));
+        for (let i = 0; i < DUST_COUNT; i++) dustMotes.push(createDust());
+      }
+
+      function resize() {
+        DPR = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth;
+        H = window.innerHeight;
+        canvas.width = Math.round(W * DPR);
+        canvas.height = Math.round(H * DPR);
+        canvas.style.width = W + 'px';
+        canvas.style.height = H + 'px';
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        lantern.radius = clamp(Math.min(W, H) * 0.16, 95, 165);
+        lantern.beamRadius = clamp(Math.min(W, H) * 0.36, 185, 340);
+        buildAtticBackground();
+        if (moths.length === 0) {
+          initWorld();
+        } else {
+          lantern.x = clamp(lantern.x, 40, W - 40);
+          lantern.y = clamp(lantern.y, 40, H - 40);
+        }
+      }
+
+      // Pointer & Touch Tracking
+      function updatePointer(clientX, clientY) {
+        lantern.activePointer = true;
+        lantern.tx = clamp(clientX, 12, W - 12);
+        lantern.ty = clamp(clientY, 12, H - 12);
+      }
+
+      window.addEventListener('pointermove', (e) => {
+        updatePointer(e.clientX, e.clientY);
+      }, { passive: true });
+
+      window.addEventListener('pointerdown', (e) => {
+        updatePointer(e.clientX, e.clientY);
+        // Gentle curious flutter pulse on tap without needing buttons
+        if (e.pointerType === 'touch') {
+          lantern.stillTime = 0;
+        }
+      }, { passive: true });
+
+      window.addEventListener('touchmove', (e) => {
+        if (e.touches && e.touches.length > 0) {
+          updatePointer(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: true });
+
+      window.addEventListener('pointerleave', () => {
+        lantern.activePointer = false;
+      });
+
+      window.addEventListener('resize', resize);
+
+      // Update Verlet Wing Physics for a single moth
+      function solveWing(moth, wing, flapValue, dtScale) {
+        const nodes = wing.nodes;
+        const side = wing.side;
+        const sz = moth.size;
+        const hx = Math.cos(moth.heading);
+        const hy = Math.sin(moth.heading);
+        // Right-hand perpendicular vector
+        const px = -hy;
+        const py = hx;
+
+        // Pin shoulder to thorax slightly forward of body center
+        const shoulderX = moth.x + hx * 2.2 * sz + px * side * 2.4 * sz;
+        const shoulderY = moth.y + hy * 2.2 * sz + py * side * 2.4 * sz;
+        nodes[0].x = shoulderX;
+        nodes[0].y = shoulderY;
+        nodes[0].ox = shoulderX;
+        nodes[0].oy = shoulderY;
+
+        // Verlet integration for nodes 1..3
+        const drag = moth.state === 'REST' ? 0.78 : 0.86;
+        for (let i = 1; i < nodes.length; i++) {
+          const n = nodes[i];
+          const vx = (n.x - n.ox) * drag;
+          const vy = (n.y - n.oy) * drag;
+          n.ox = n.x;
+          n.oy = n.y;
+          n.x += vx;
+          n.y += vy;
+        }
+
+        // Dynamic wingbeat muscle target along perpendicular span
+        const fold = moth.wingFold;
+        const spanScale = lerp(0.58 + 0.44 * flapValue, 0.36 + 0.08 * flapValue, fold);
+        const sweepBack = lerp(-0.22 + (1 - flapValue) * 0.25, 0.58, fold);
+
+        // Node 1: mid leading spar target pull
+        const t1x = shoulderX + px * side * wing.l01 * spanScale - hx * wing.l01 * sweepBack * 0.6;
+        const t1y = shoulderY + py * side * wing.l01 * spanScale - hy * wing.l01 * sweepBack * 0.6;
+        const muscle = (moth.state === 'REST' ? 0.28 : 0.42) * dtScale;
+        nodes[1].x = lerp(nodes[1].x, t1x, muscle);
+        nodes[1].y = lerp(nodes[1].y, t1y, muscle);
+
+        // Node 2: outer forewing tip target pull (lags organically for whip-like flutter)
+        const tipX = shoulderX + px * side * (wing.l01 + wing.l12) * spanScale - hx * (wing.l01 * 0.35 + sweepBack * 12 * sz);
+        const tipY = shoulderY + py * side * (wing.l01 + wing.l12) * spanScale - hy * (wing.l01 * 0.35 + sweepBack * 12 * sz);
+        const tipMuscle = (moth.state === 'REST' ? 0.22 : 0.30) * dtScale;
+        nodes[2].x = lerp(nodes[2].x, tipX, tipMuscle);
+        nodes[2].y = lerp(nodes[2].y, tipY, tipMuscle);
+
+        // Node 3: hindwing trailing edge pulls backward behind body
+        const hindSpan = lerp(0.55 + 0.22 * flapValue, 0.24, fold);
+        const hindX = shoulderX + px * side * wing.l03 * hindSpan - hx * wing.l03 * (0.78 + 0.14 * (1 - flapValue));
+        const hindY = shoulderY + py * side * wing.l03 * hindSpan - hy * wing.l03 * (0.78 + 0.14 * (1 - flapValue));
+        nodes[3].x = lerp(nodes[3].x, hindX, muscle * 0.9);
+        nodes[3].y = lerp(nodes[3].y, hindY, muscle * 0.9);
+
+        // Solve distance constraints (3 iterations for crisp membrane integrity)
+        for (let iter = 0; iter < 3; iter++) {
+          constrainDist(nodes[0], nodes[1], wing.l01, 0.9, true);
+          constrainDist(nodes[1], nodes[2], wing.l12, 0.85, false);
+          constrainDist(nodes[0], nodes[3], wing.l03, 0.85, true);
+          constrainDist(nodes[1], nodes[3], wing.l13, 0.55, false);
+          constrainDist(nodes[2], nodes[3], wing.l23, 0.5, false);
+        }
+      }
+
+      // Main Simulation Step
+      function update(dt, timeSec) {
+        const dtScale = clamp(dt * 60, 0.5, 2.0);
+
+        // Autonomous gentle figure-8 drift before first pointer interaction
+        if (!lantern.activePointer) {
+          lantern.tx = W * 0.5 + Math.sin(timeSec * 0.42) * Math.min(W * 0.14, 130);
+          lantern.ty = H * 0.48 + Math.sin(timeSec * 0.84) * Math.min(H * 0.08, 65);
+        }
+
+        const prevX = lantern.x;
+        const prevY = lantern.y;
+        const follow = lantern.activePointer ? 0.24 : 0.04;
+        lantern.x = lerp(lantern.x, lantern.tx, 1 - Math.pow(1 - follow, dtScale));
+        lantern.y = lerp(lantern.y, lantern.ty, 1 - Math.pow(1 - follow, dtScale));
+
+        lantern.vx = (lantern.x - prevX) / dtScale;
+        lantern.vy = (lantern.y - prevY) / dtScale;
+        lantern.speed = Math.hypot(lantern.vx, lantern.vy);
+        lantern.flickerPhase += 0.13 * dtScale;
+        if (lantern.scatterCooldown > 0) lantern.scatterCooldown -= dt;
+
+        // Track stillness for landing behavior
+        if (lantern.speed < 1.15) {
+          lantern.stillTime += dt;
+        } else if (lantern.speed > 5.0) {
+          lantern.stillTime = 0;
+        } else {
+          lantern.stillTime = Math.max(0, lantern.stillTime - dt * 1.4);
+        }
+
+        // Shake detection -> scatter all nearby moths dramatically!
+        const shakeThreshold = W < 640 ? 15.5 : 19.5;
+        if (lantern.speed > shakeThreshold && lantern.scatterCooldown <= 0) {
+          lantern.scatterCooldown = 0.48;
+          lantern.stillTime = 0;
+          for (let i = 0; i < moths.length; i++) {
+            const m = moths[i];
+            const dx = m.x - lantern.x;
+            const dy = m.y - lantern.y;
+            const dist = Math.hypot(dx, dy) || 1;
+            if (dist < lantern.beamRadius * 1.65) {
+              const force = lerp(11.5, 4.0, clamp(dist / (lantern.beamRadius * 1.65), 0, 1));
+              const jitter = rand(-0.45, 0.45);
+              const ang = Math.atan2(dy, dx) + jitter;
+              m.vx += Math.cos(ang) * force;
+              m.vy += Math.sin(ang) * force;
+              m.state = 'SCATTER';
+              m.scatterTimer = rand(0.9, 1.9);
+              m.stamina = Math.max(0.18, m.stamina - 0.18);
+              m.wingFold = 0;
+              emitScalePuff(m.x, m.y, m.species.edge, 3);
+            }
+          }
+        }
+
+        // Update moths
+        let landedCount = 0;
+        for (let i = 0; i < moths.length; i++) {
+          const m = moths[i];
+          const dx = lantern.x - m.x;
+          const dy = lantern.y - m.y;
+          const dist = Math.hypot(dx, dy) || 0.0001;
+          const nx = dx / dist;
+          const ny = dy / dist;
+
+          // Perpendicular tangent for logarithmic spiral phototaxis
+          const tx = -ny * m.orbitDir;
+          const ty = nx * m.orbitDir;
+
+          if (m.bumpTimer > 0) m.bumpTimer -= dt;
+
+          // State transitions
+          if (m.state === 'SCATTER') {
+            m.scatterTimer -= dt;
+            // Flee toward dark rafters briefly
+            m.vx -= nx * 0.24 * dtScale;
+            m.vy -= ny * 0.24 * dtScale;
+            m.vx *= 0.985;
+            m.vy *= 0.985;
+            m.wingFold = lerp(m.wingFold, 0, 0.25);
+            if (m.scatterTimer <= 0) {
+              m.state = 'ORBIT';
+            }
+          } else if (m.state === 'REST') {
+            landedCount++;
+            // Recover stamina while perched on the warm beam
+            m.stamina = Math.min(1, m.stamina + dt * 0.16);
+            const perchX = lantern.x + Math.cos(m.restAngle) * m.restRadius;
+            const perchY = lantern.y + Math.sin(m.restAngle) * m.restRadius;
+            m.x = lerp(m.x, perchX, 0.16 * dtScale);
+            m.y = lerp(m.y, perchY, 0.16 * dtScale);
+            m.vx = 0;
+            m.vy = 0;
+            m.wingFold = lerp(m.wingFold, 0.72 + Math.sin(timeSec * 2.1 + m.id) * 0.12, 0.12);
+
+            // Startle back into flight if lantern moves or stamina overflows
+            if (lantern.speed > 4.2 || dist > m.restRadius + 46) {
+              m.state = 'ORBIT';
+              m.vx = (Math.random() - 0.5) * 4;
+              m.vy = (Math.random() - 0.5) * 4;
+              emitScalePuff(m.x, m.y, m.species.edge, 2);
+            }
+          } else {
+            // ORBIT or LAND
+            const tiredFactor = 1 - m.stamina;
+            const wantsLand = lantern.stillTime > (1.1 + m.stamina * 1.45) && lantern.speed < 1.25;
+
+            if (wantsLand) {
+              m.state = 'LAND';
+            } else if (m.state === 'LAND' && lantern.speed > 2.4) {
+              m.state = 'ORBIT';
+            }
+
+            if (m.state === 'LAND') {
+              const targetX = lantern.x + Math.cos(m.restAngle) * m.restRadius;
+              const targetY = lantern.y + Math.sin(m.restAngle) * m.restRadius;
+              const ldx = targetX - m.x;
+              const ldy = targetY - m.y;
+              const ldist = Math.hypot(ldx, ldy);
+
+              if (ldist < 8 && Math.hypot(m.vx, m.vy) < 1.7) {
+                m.state = 'REST';
+                m.x = targetX;
+                m.y = targetY;
+                landedCount++;
+              } else {
+                const pull = clamp(ldist * 0.008, 0.05, 0.34);
+                m.vx += (ldx / (ldist || 1)) * pull * dtScale;
+                m.vy += (ldy / (ldist || 1)) * pull * dtScale;
+                m.vx *= 0.90;
+                m.vy *= 0.90;
+                m.wingFold = lerp(m.wingFold, clamp(1 - ldist / 65, 0, 0.55), 0.12);
+              }
+            } else {
+              // Orbiting phototaxis: transverse orientation + light attraction
+              m.stamina = Math.max(0.08, m.stamina - dt * 0.022);
+              const desiredR = m.preferredOrbit + tiredFactor * 28 + Math.sin(timeSec * 0.9 + m.id) * 20;
+              const radialErr = dist - desiredR;
+
+              const radialForce = clamp(radialErr * 0.0042, -0.35, 0.52);
+              const swirlForce = lerp(0.32, 0.16, tiredFactor) + clamp(85 / (dist + 35), 0, 0.25);
+
+              // Subtle erratic moth darting
+              const wobble = Math.sin(timeSec * 4.5 + m.id * 3.1) * 0.085;
+
+              m.vx += (nx * radialForce + tx * swirlForce + pxFrom(nx, ny) * wobble) * dtScale;
+              m.vy += (ny * radialForce + ty * swirlForce + pyFrom(nx, ny) * wobble) * dtScale;
+
+              // Gently bounce off lantern glass bulb
+              const bulbR = 14;
+              if (dist < bulbR) {
+                m.vx -= nx * 1.9;
+                m.vy -= ny * 1.9;
+                m.bumpTimer = 0.22;
+                emitScalePuff(m.x, m.y, '#ffdf9b', 2);
+              }
+
+              const maxSpeed = lerp(5.8, 3.0, tiredFactor);
+              const sp = Math.hypot(m.vx, m.vy);
+              if (sp > maxSpeed) {
+                m.vx = (m.vx / sp) * maxSpeed;
+                m.vy = (m.vy / sp) * maxSpeed;
+              }
+              m.vx *= 0.968;
+              m.vy *= 0.968;
+              m.wingFold = lerp(m.wingFold, 0, 0.15);
+            }
+          }
+
+          // Apply velocity
+          if (m.state !== 'REST') {
+            m.x += m.vx * dtScale;
+            m.y += m.vy * dtScale;
+          }
+
+          // Soft attic boundary containment
+          const pad = 26;
+          if (m.x < pad) { m.x = pad; m.vx = Math.abs(m.vx) * 0.72 + 0.5; }
+          if (m.x > W - pad) { m.x = W - pad; m.vx = -Math.abs(m.vx) * 0.72 - 0.5; }
+          if (m.y < pad) { m.y = pad; m.vy = Math.abs(m.vy) * 0.72 + 0.5; }
+          if (m.y > H - pad - 44) { m.y = H - pad - 44; m.vy = -Math.abs(m.vy) * 0.72 - 0.5; }
+
+          // Heading follows velocity (or faces lantern when resting)
+          if (m.state === 'REST') {
+            const faceTarget = Math.atan2(lantern.y - m.y, lantern.x - m.x);
+            m.heading = lerpAngle(m.heading, faceTarget, 0.1);
+          } else {
+            const sp = Math.hypot(m.vx, m.vy);
+            if (sp > 0.18) {
+              m.heading = lerpAngle(m.heading, Math.atan2(m.vy, m.vx), 0.24);
+            }
+          }
+
+          // Advance wingbeat phase (slower when resting/tired, frantic when scattering)
+          let speedMult = 1.0;
+          if (m.state === 'REST') speedMult = 0.08;
+          else if (m.state === 'SCATTER') speedMult = 1.55;
+          else speedMult = lerp(1.15, 0.68, 1 - m.stamina);
+          m.flapPhase += m.flapSpeed * speedMult * dtScale;
+          const flapVal = m.state === 'REST'
+            ? (Math.sin(timeSec * 1.8 + m.id) * 0.5 + 0.5)
+            : (Math.sin(m.flapPhase) * 0.5 + 0.5);
+
+          solveWing(m, m.wingL, flapVal, dtScale);
+          solveWing(m, m.wingR, flapVal, dtScale);
+        }
+
+        // Moth-to-moth soft collisions (bumping around the lantern)
+        for (let i = 0; i < moths.length; i++) {
+          const a = moths[i];
+          if (a.state === 'REST') continue;
+          for (let j = i + 1; j < moths.length; j++) {
+            const b = moths[j];
+            if (b.state === 'REST') continue;
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const minD = (a.size + b.size) * 11.5;
+            const distSq = dx * dx + dy * dy;
+            if (distSq > 0.001 && distSq < minD * minD) {
+              const dist = Math.sqrt(distSq);
+              const nx = dx / dist;
+              const ny = dy / dist;
+              const overlap = (minD - dist) * 0.42;
+              a.x -= nx * overlap;
+              a.y -= ny * overlap;
+              b.x += nx * overlap;
+              b.y += ny * overlap;
+
+              const kick = 0.48;
+              a.vx -= nx * kick;
+              a.vy -= ny * kick;
+              b.vx += nx * kick;
+              b.vy += ny * kick;
+
+              if (a.bumpTimer <= 0 && b.bumpTimer <= 0 && dist < minD * 0.78) {
+                a.bumpTimer = 0.35;
+                b.bumpTimer = 0.35;
+                emitScalePuff((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, a.species.edge, 2);
+              }
+            }
+          }
+        }
+
+        // Dust motes drift gently
+        for (let i = 0; i < dustMotes.length; i++) {
+          const p = dustMotes[i];
+          p.phase += 0.015 * dtScale;
+          p.x += (p.vx + Math.sin(p.phase) * 0.14) * dtScale;
+          p.y += p.vy * dtScale;
+          if (p.x < -10) p.x = W + 10;
+          if (p.x > W + 10) p.x = -10;
+          if (p.y > H + 10) { p.y = -10; p.x = rand(0, W); }
+        }
+
+        // Scale puffs fade
+        for (let i = scalePuffs.length - 1; i >= 0; i--) {
+          const s = scalePuffs[i];
+          s.x += s.vx * dtScale;
+          s.y += s.vy * dtScale;
+          s.vx *= 0.94;
+          s.vy *= 0.94;
+          s.life -= s.decay * dtScale;
+          if (s.life <= 0) scalePuffs.splice(i, 1);
+        }
+
+        // Subtle gallery whisper update (no buttons, pure ambient observation)
+        if (whisperEl && ((timeSec * 10) | 0) % 4 === 0) {
+          if (landedCount > 0) {
+            whisperEl.textContent = `${landedCount} / ${MOTH_COUNT} perched on the beam`;
+          } else if (lantern.speed > shakeThreshold * 0.7) {
+            whisperEl.textContent = `scattered · returning to light`;
+          } else {
+            whisperEl.textContent = `${MOTH_COUNT} specimens · verlet wings`;
+          }
+        }
+      }
+
+      function pxFrom(nx, ny) { return -ny; }
+      function pyFrom(nx, ny) { return nx; }
+
+      function lerpAngle(a, b, t) {
+        let diff = b - a;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        return a + diff * t;
+      }
+
+      // Draw a single Verlet-solved wing membrane
+      function drawWing(wing, moth, lightLevel) {
+        const n = wing.nodes;
+        const sp = moth.species;
+        const sz = moth.size;
+
+        // Curved wing outline using Verlet particle chain
+        ctx.beginPath();
+        ctx.moveTo(n[0].x, n[0].y);
+        // Leading edge through mid spar to outer tip
+        ctx.quadraticCurveTo(
+          (n[0].x + n[1].x) * 0.52,
+          (n[0].y + n[1].y) * 0.52,
+          n[1].x,
+          n[1].y
+        );
+        ctx.quadraticCurveTo(
+          (n[1].x + n[2].x) * 0.52,
+          (n[1].y + n[2].y) * 0.52,
+          n[2].x,
+          n[2].y
+        );
+        // Scalloped trailing margin to hindwing
+        ctx.quadraticCurveTo(
+          (n[2].x + n[3].x) * 0.54,
+          (n[2].y + n[3].y) * 0.54,
+          n[3].x,
+          n[3].y
+        );
+        // Return gently to thorax
+        ctx.quadraticCurveTo(
+          (n[3].x + n[0].x) * 0.5,
+          (n[3].y + n[0].y) * 0.5,
+          n[0].x,
+          n[0].y
+        );
+        ctx.closePath();
+
+        const grad = ctx.createLinearGradient(n[0].x, n[0].y, n[2].x, n[2].y);
+        grad.addColorStop(0, sp.wingB);
+        grad.addColorStop(0.68, sp.wingA);
+        grad.addColorStop(1, sp.edge);
+        ctx.fillStyle = grad;
+        ctx.globalAlpha = lerp(0.24, 0.96, lightLevel);
+        ctx.fill();
+
+        // Delicate rim highlight when warmed by lantern
+        if (lightLevel > 0.25) {
+          ctx.strokeStyle = sp.edge;
+          ctx.lineWidth = 0.8 * sz;
+          ctx.globalAlpha = lightLevel * 0.34;
+          ctx.stroke();
+        }
+
+        // Wing veins
+        ctx.strokeStyle = sp.vein;
+        ctx.lineWidth = 0.75 * sz;
+        ctx.globalAlpha = lerp(0.18, 0.65, lightLevel);
+        ctx.beginPath();
+        ctx.moveTo(n[0].x, n[0].y);
+        ctx.lineTo(n[2].x, n[2].y);
+        ctx.moveTo(n[1].x, n[1].y);
+        ctx.lineTo(lerp(n[2].x, n[3].x, 0.48), lerp(n[2].y, n[3].y, 0.48));
+        ctx.moveTo(n[0].x, n[0].y);
+        ctx.lineTo(n[3].x, n[3].y);
+        ctx.stroke();
+
+        // Eyespot on forewing near midpoint
+        if (lightLevel > 0.22 && moth.size > 0.84) {
+          const ex = lerp(n[1].x, n[3].x, 0.34);
+          const ey = lerp(n[1].y, n[3].y, 0.34);
+          const er = 2.6 * sz;
+          ctx.globalAlpha = lightLevel * 0.82;
+          ctx.fillStyle = sp.eyeOuter;
+          ctx.beginPath();
+          ctx.arc(ex, ey, er, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = sp.eyeInner;
+          ctx.beginPath();
+          ctx.arc(ex, ey, er * 0.48, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.globalAlpha = 1;
+      }
+
+      function drawMoth(moth) {
+        const dist = Math.hypot(moth.x - lantern.x, moth.y - lantern.y);
+        const lightLevel = clamp(1 - dist / (lantern.beamRadius * 1.18), 0.14, 1);
+        const sp = moth.species;
+        const sz = moth.size;
+
+        // Soft warm contact glow when very close to beam
+        if (lightLevel > 0.55) {
+          ctx.fillStyle = sp.glow;
+          ctx.globalAlpha = (lightLevel - 0.55) * 0.65;
+          ctx.beginPath();
+          ctx.arc(moth.x, moth.y, 17 * sz, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        }
+
+        // Left & Right Verlet wings
+        drawWing(moth.wingL, moth, lightLevel);
+        drawWing(moth.wingR, moth, lightLevel);
+
+        // Body & fuzzy thorax
+        const hx = Math.cos(moth.heading);
+        const hy = Math.sin(moth.heading);
+        ctx.save();
+        ctx.translate(moth.x, moth.y);
+        ctx.rotate(moth.heading);
+        ctx.globalAlpha = lerp(0.32, 0.98, lightLevel);
+
+        // Abdomen
+        ctx.fillStyle = sp.body;
+        ctx.beginPath();
+        ctx.ellipse(-3.5 * sz, 0, 7.2 * sz, 2.5 * sz, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Thorax fuzz
+        ctx.fillStyle = sp.fuzz;
+        ctx.beginPath();
+        ctx.ellipse(2.6 * sz, 0, 3.6 * sz, 3.0 * sz, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Plumed antennae
+        ctx.strokeStyle = sp.edge;
+        ctx.lineWidth = 0.75 * sz;
+        ctx.globalAlpha = lerp(0.18, 0.65, lightLevel);
+        ctx.beginPath();
+        ctx.moveTo(5.2 * sz, -1.2 * sz);
+        ctx.quadraticCurveTo(9.5 * sz, -4.6 * sz, 11.4 * sz, -2.8 * sz);
+        ctx.moveTo(5.2 * sz, 1.2 * sz);
+        ctx.quadraticCurveTo(9.5 * sz, 4.6 * sz, 11.4 * sz, 2.8 * sz);
+        ctx.stroke();
+
+        // Tiny glowing reflective eyes when near lantern
+        if (lightLevel > 0.48) {
+          ctx.fillStyle = '#ffd584';
+          ctx.globalAlpha = (lightLevel - 0.45) * 0.95;
+          ctx.beginPath();
+          ctx.arc(5.1 * sz, -1.1 * sz, 0.9 * sz, 0, Math.PI * 2);
+          ctx.arc(5.1 * sz, 1.1 * sz, 0.9 * sz, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      function drawLantern() {
+        const flicker =
+          Math.sin(lantern.flickerPhase) * 0.035 +
+          Math.sin(lantern.flickerPhase * 2.7 + 1.4) * 0.018;
+        const rBeam = lantern.beamRadius * (1 + flicker);
+        const rHalo = lantern.radius * (1 + flicker * 0.6);
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+
+        // Wide volumetric amber beam illuminating the rafters
+        const wide = ctx.createRadialGradient(lantern.x, lantern.y, 4, lantern.x, lantern.y, rBeam);
+        wide.addColorStop(0, 'rgba(255, 206, 122, 0.24)');
+        wide.addColorStop(0.28, 'rgba(232, 146, 54, 0.12)');
+        wide.addColorStop(0.62, 'rgba(130, 68, 22, 0.045)');
+        wide.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = wide;
+        ctx.beginPath();
+        ctx.arc(lantern.x, lantern.y, rBeam, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Inner warm landing halo
+        const halo = ctx.createRadialGradient(lantern.x, lantern.y, 1, lantern.x, lantern.y, rHalo * 0.55);
+        halo.addColorStop(0, 'rgba(255, 240, 204, 0.44)');
+        halo.addColorStop(0.32, 'rgba(255, 192, 92, 0.22)');
+        halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(lantern.x, lantern.y, rHalo * 0.55, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Delicate filament ring indicating stillness landing beam
+        if (lantern.stillTime > 0.7) {
+          const ringAlpha = clamp((lantern.stillTime - 0.7) / 1.4, 0, 0.28);
+          ctx.strokeStyle = `rgba(255, 214, 134, ${ringAlpha})`;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(lantern.x, lantern.y, 44 + Math.sin(lantern.flickerPhase * 0.5) * 3, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Incandescent filament core
+        const core = ctx.createRadialGradient(lantern.x, lantern.y, 0.5, lantern.x, lantern.y, 16);
+        core.addColorStop(0, 'rgba(255, 250, 232, 0.98)');
+        core.addColorStop(0.35, 'rgba(255, 212, 128, 0.8)');
+        core.addColorStop(1, 'rgba(240, 148, 48, 0)');
+        ctx.fillStyle = core;
+        ctx.beginPath();
+        ctx.arc(lantern.x, lantern.y, 16, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+
+        // Subtle brass filament cap detail
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 236, 190, 0.42)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(lantern.x, lantern.y, lantern.coreR + 1.5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function render() {
+        // Draw cached dark attic rafters
+        ctx.drawImage(bgCanvas, 0, 0);
+
+        // Ambient glowing lantern pool under the moths
+        drawLantern();
+
+        // Floating attic dust motes caught inside the beam
+        for (let i = 0; i < dustMotes.length; i++) {
+          const p = dustMotes[i];
+          const dist = Math.hypot(p.x - lantern.x, p.y - lantern.y);
+          if (dist < lantern.beamRadius * 1.15) {
+            const lit = (1 - dist / (lantern.beamRadius * 1.15)) * p.alpha;
+            ctx.fillStyle = `rgba(255, 224, 164, ${lit * 0.65})`;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // Golden wing-scale puffs from bumps & scattering
+        for (let i = 0; i < scalePuffs.length; i++) {
+          const s = scalePuffs[i];
+          ctx.fillStyle = s.color;
+          ctx.globalAlpha = s.life * 0.55;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // Render all 40 procedural moths sorted slightly by distance from beam
+        for (let i = 0; i < moths.length; i++) {
+          drawMoth(moths[i]);
+        }
+
+        // Subtle film grain texture across attic
+        if (grainPattern) {
+          ctx.fillStyle = grainPattern;
+          ctx.fillRect(0, 0, W, H);
+        }
+      }
+
+      // Animation Loop
+      let lastTime = performance.now();
+      function tick(now) {
+        const dt = Math.min((now - lastTime) / 1000, 0.05);
+        lastTime = now;
+        update(dt, now / 1000);
+        render();
+        requestAnimationFrame(tick);
+      }
+
+      resize();
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
